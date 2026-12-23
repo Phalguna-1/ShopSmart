@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+inventory.csv
+sales.json
+shopsmart_report.txt

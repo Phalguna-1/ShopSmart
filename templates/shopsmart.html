@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · ShopSmart</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='shopsmart.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('dashboard') }}">
+      <span class="brand-mark">S</span>
+      <span class="brand-name">ShopSmart</span>
+      <span class="brand-tag">LOCAL STORE</span>
+    </a>
+    <form class="global-search" action="{{ url_for('products_page') }}" method="get">
+      <span aria-hidden="true">⌕</span>
+      <input name="q" placeholder="Search products by ID or exact name…" aria-label="Search products">
+      <kbd>Enter</kbd>
+    </form>
+    <div class="topbar-status"><span class="status-dot"></span> Local app</div>
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <p class="side-label">WORKSPACE</p>
+      <nav aria-label="Main navigation">
+        {% for key, icon, label in navigation %}
+        <a class="nav-link {% if active == key %}active{% endif %}"
+           href="{% if key == 'dashboard' %}{{ url_for('dashboard') }}{% elif key == 'products' %}{{ url_for('products_page') }}{% elif key == 'sales' %}{{ url_for('sales_page') }}{% else %}{{ url_for('reports_page') }}{% endif %}">
+          <span class="nav-icon" aria-hidden="true">{{ icon }}</span>
+          <span>{{ label }}</span>
+        </a>
+        {% endfor %}
+      </nav>
+      <div class="sidebar-bottom">
+        <span class="sidebar-bottom-icon">▦</span>
+        <span>Inventory · Sales · Reports</span>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <div class="page-heading">
+        <div>
+          <h1>{{ title }}</h1>
+          {% if view == "dashboard" %}
+          <p class="page-subtitle">{{ today }}</p>
+          {% elif view == "products" %}
+          <p class="page-subtitle">Manage the products in your inventory.</p>
+          {% elif view == "sales" %}
+          <p class="page-subtitle">Build a cart and complete a customer sale.</p>
+          {% elif view == "reports" %}
+          <p class="page-subtitle">Review daily transactions and generate a summary.</p>
+          {% endif %}
+        </div>
+        {% if view in ("dashboard", "products") %}
+        <a class="button button-primary" href="{{ url_for('add_product') }}">
+          <span aria-hidden="true">＋</span> Add Product
+        </a>
+        {% endif %}
+      </div>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <section class="flash-stack" aria-live="polite">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }}">
+              <span aria-hidden="true">{% if category == "error" %}⚠{% else %}✓{% endif %}</span>
+              {{ message }}
+            </div>
+          {% endfor %}
+          </section>
+        {% endif %}
+      {% endwith %}
+
+      {% if view == "dashboard" %}
+      <section class="kpi-grid">
+        <article class="kpi-card">
+          <div class="kpi-top"><span>Total Sales Revenue</span><span class="kpi-icon green">₹</span></div>
+          <strong>₹{{ "%.2f"|format(stats.revenue) }}</strong>
+          <small>Across recorded sales</small>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-top"><span>Average Bill Amount</span><span class="kpi-icon blue">◷</span></div>
+          <strong>₹{{ "%.2f"|format(stats.average) }}</strong>
+          <small>Across recorded sales</small>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-top"><span>Highest Revenue Product</span><span class="kpi-icon purple">★</span></div>
+          <strong class="kpi-product">{{ stats.highest or "No sales yet" }}</strong>
+          <small>By recorded product revenue</small>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-top"><span>Low-Stock Items (&lt; 10)</span><span class="kpi-icon red">⚠</span></div>
+          <strong>{{ low_products|length }} Products</strong>
+          <small>{% if low_products %}Needs attention{% else %}Stock levels look good{% endif %}</small>
+        </article>
+      </section>
+
+      <section class="dashboard-grid">
+        <article class="panel">
+          <div class="panel-heading"><h2><span class="section-icon">↗</span> Top 3 Best-Selling Products</h2></div>
+          {% if stats.top %}
+          <div class="rank-list">
+            {% for name, units in stats.top %}
+            <div class="rank-row">
+              <span class="rank-number">{{ loop.index }}</span>
+              <span class="rank-name">{{ name }}</span>
+              <span class="rank-units">{{ units }} units sold</span>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="empty-state compact"><span>↗</span><p>No sales have been recorded yet.</p></div>
+          {% endif %}
+          <div class="section-divider"></div>
+          <div class="panel-heading sub-heading"><h2><span class="section-icon">▦</span> Category-Wise Sales</h2></div>
+          {% if stats.categories %}
+          <div class="category-list">
+            {% for category, totals in stats.categories.items() %}
+            <div class="category-row">
+              <span class="category-name">{{ category }}</span>
+              <span class="category-units">{{ totals[0] }} units</span>
+              <strong>₹{{ "%.2f"|format(totals[1]) }}</strong>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="muted-note">Category sales will appear after checkout.</p>
+          {% endif %}
+        </article>
+
+        <article class="panel">
+          <div class="panel-heading">
+            <h2><span class="section-icon danger">⚠</span> Low-Stock Alerts</h2>
+            <a class="text-link" href="{{ url_for('products_page', low=1) }}">{{ low_products|length }} items</a>
+          </div>
+          {% if low_products %}
+          <div class="alert-list">
+            {% for product in low_products[:7] %}
+            <div class="alert-row">
+              <span class="alert-product">{{ product.name }} <small>({{ product.id }})</small></span>
+              <span class="stock-pill low">{{ product.quantity }} left</span>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="empty-state"><span>✓</span><p>No low-stock products.</p></div>
+          {% endif %}
+        </article>
+      </section>
+
+      <section class="panel inventory-panel">
+        <div class="panel-heading">
+          <div><h2><span class="section-icon">▦</span> Product Inventory</h2>
+          <p class="panel-caption">{{ products|length }} products</p></div>
+          <a class="text-link" href="{{ url_for('products_page') }}">View all products →</a>
+        </div>
+        {% if products %}
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Product ID</th><th>Name</th><th>Category</th><th>Price</th><th>Quantity</th><th>Status</th></tr></thead>
+            <tbody>
+              {% for product in products %}
+              <tr>
+                <td class="mono">{{ product.id }}</td><td class="product-name">{{ product.name }}</td>
+                <td>{{ product.category }}</td><td>₹{{ "%.2f"|format(product.price) }}</td>
+                <td>{{ product.quantity }}</td>
+                <td>{% if product.id in low_ids %}
+                  <span class="stock-pill low">Low Stock</span>{% else %}
+                  <span class="stock-pill normal">In Stock</span>{% endif %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="empty-state"><span>▦</span><p>No products yet. Add a product to get started.</p></div>
+        {% endif %}
+      </section>
+
+      {% elif view == "products" %}
+      <section class="panel">
+        <div class="toolbar">
+          <form class="filter-form" action="{{ url_for('products_page') }}" method="get">
+            <label class="search-field"><span aria-hidden="true">⌕</span>
+              <input name="q" value="{{ query }}" placeholder="Search by exact ID or product name">
+            </label>
+            <button class="button button-secondary" type="submit">Search</button>
+          </form>
+          <div class="toolbar-actions">
+            <form action="{{ url_for('products_page') }}" method="get">
+              <select name="category" aria-label="Filter by category" onchange="this.form.submit()">
+                <option value="">All Categories</option>
+                {% for category in categories %}
+                <option value="{{ category }}" {% if category == selected_category %}selected{% endif %}>{{ category }}</option>
+                {% endfor %}
+              </select>
+            </form>
+            <a class="button button-secondary {% if low_only %}selected-filter{% endif %}"
+               href="{{ url_for('products_page', low=1 if not low_only else None) }}">
+              ⚑ Low Stock Only
+            </a>
+          </div>
+        </div>
+        {% if products %}
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Product ID</th><th>Name</th><th>Category</th><th>Price</th><th>Quantity</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              {% for product in products %}
+              <tr>
+                <td class="mono">{{ product.id }}</td><td class="product-name">{{ product.name }}</td>
+                <td>{{ product.category }}</td><td>₹{{ "%.2f"|format(product.price) }}</td>
+                <td>{{ product.quantity }}</td>
+                <td>{% if product.id in low_ids %}<span class="stock-pill low">Low Stock</span>
+                    {% else %}<span class="stock-pill normal">In Stock</span>{% endif %}</td>
+                <td><a class="table-action" href="{{ url_for('update_product', product_id=product.id) }}">Edit</a></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="empty-state"><span>⌕</span><p>No matching products found.</p></div>
+        {% endif %}
+      </section>
+
+      {% elif view == "add_product" %}
+      <section class="form-panel panel">
+        <div class="panel-heading"><h2><span class="section-icon">＋</span> Product Details</h2></div>
+        <form method="post" class="data-form">
+          <label>Product ID<input name="id" required></label>
+          <label>Name<input name="name" required></label>
+          <label>Category<input name="category" required></label>
+          <label>Price<input name="price" type="number" step="0.01" min="0" required></label>
+          <label>Quantity<input name="quantity" type="number" step="1" min="0" required></label>
+          <div class="form-actions"><a class="button button-secondary" href="{{ url_for('products_page') }}">Cancel</a>
+            <button class="button button-primary" type="submit">Save Product</button></div>
+        </form>
+      </section>
+
+      {% elif view == "update_product" %}
+      <section class="form-panel panel">
+        <div class="panel-heading"><h2><span class="section-icon">✎</span> Update {{ product.name }}</h2></div>
+        <p class="muted-note">Product ID: <span class="mono">{{ product.id }}</span>. Leave a field blank to keep its current value.</p>
+        <form method="post" class="data-form">
+          <label>New Price<input name="price" type="number" step="0.01" min="0" placeholder="{{ product.price }}"></label>
+          <label>New Quantity<input name="quantity" type="number" step="1" min="0" placeholder="{{ product.quantity }}"></label>
+          <div class="form-actions"><a class="button button-secondary" href="{{ url_for('products_page') }}">Cancel</a>
+            <button class="button button-primary" type="submit">Save Changes</button></div>
+        </form>
+      </section>
+
+      {% elif view == "sales" %}
+      <section class="sales-grid">
+        <article class="panel">
+          <div class="panel-heading"><h2><span class="section-icon">🛍</span> Customer & Purchase Items</h2></div>
+          <form action="{{ url_for('add_to_cart') }}" method="post" class="cart-add-form">
+            <label>Product
+              <select name="product_id" required>
+                <option value="">Choose a product</option>
+                {% for product in products %}
+                <option value="{{ product.id }}">{{ product.name }} · {{ product.id }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Quantity<input name="quantity" type="number" min="1" step="1" value="1" required></label>
+            <button class="button button-secondary" type="submit">＋ Add to Cart</button>
+          </form>
+          <div class="section-divider"></div>
+          <div class="panel-heading"><h2>Your Cart</h2><span class="muted-note">Stock checked at checkout</span></div>
+          {% if cart_items %}
+          <div class="cart-list">
+            {% for item in cart_items %}
+            <div class="cart-row"><span><strong>{{ item.name }}</strong><small>{{ item.id }}</small></span>
+              <span class="cart-quantity">× {{ item.quantity }}</span></div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="empty-state compact"><span>▱</span><p>Your cart is empty.</p></div>
+          {% endif %}
+        </article>
+
+        <article class="panel">
+          <div class="panel-heading"><h2><span class="section-icon">▤</span> Customer & Checkout</h2></div>
+          <form action="{{ url_for('checkout') }}" method="post" class="data-form checkout-form">
+            <label>Customer Name<input name="customer" required></label>
+            <label>Phone<input name="phone" required></label>
+            <div class="two-fields">
+              <label>Discount (%)<input name="discount" type="number" min="0" max="100" step="0.01" value="0"></label>
+              <label>Tax (%)<input name="tax" type="number" min="0" max="100" step="0.01" value="0"></label>
+            </div>
+            <p class="muted-note">Bill totals and stock updates are handled by ShopSmart core at checkout.</p>
+            <button class="button button-primary button-wide" type="submit">✓ Complete Sale</button>
+          </form>
+        </article>
+      </section>
+
+      {% elif view == "reports" %}
+      <section class="panel report-panel">
+        <div class="panel-heading"><div><h2><span class="section-icon">▤</span> Daily Sales Report</h2>
+          <p class="panel-caption">Transactions and revenue returned for the selected date.</p></div></div>
+        <form class="toolbar report-toolbar" action="{{ url_for('reports_page') }}" method="get">
+          <label class="date-field">Report date<input type="date" name="date" value="{{ report_date }}" required></label>
+          <button class="button button-primary" type="submit">⌕ Run Report</button>
+        </form>
+        <div class="report-total"><span>{{ bills|length }} bills</span><strong>Total revenue: ₹{{ "%.2f"|format(revenue) }}</strong></div>
+        {% if bills %}
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Bill Number</th><th>Date</th><th>Customer</th><th>Subtotal</th><th>Discount</th><th>Tax</th><th>Final Bill</th></tr></thead>
+            <tbody>{% for bill in bills %}
+              <tr><td class="mono">{{ bill.bill }}</td><td>{{ bill.date }}</td><td>{{ bill.customer }}</td>
+                <td>₹{{ "%.2f"|format(bill.subtotal) }}</td><td>₹{{ "%.2f"|format(bill.discount) }}</td>
+                <td>₹{{ "%.2f"|format(bill.tax) }}</td><td class="product-name">₹{{ "%.2f"|format(bill.final) }}</td></tr>
+            {% endfor %}</tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="empty-state"><span>▤</span><p>No transactions found for this date.</p></div>
+        {% endif %}
+      </section>
+      <section class="panel summary-panel">
+        <div><h2><span class="section-icon">▧</span> Text Summary Report</h2>
+          <p class="panel-caption">Generate the ShopSmart summary using the backend report function.</p></div>
+        <div class="summary-actions">
+          <form action="{{ url_for('summary_report') }}" method="post">
+            <button class="button button-secondary" type="submit">↗ Generate Summary</button>
+          </form>
+          {% if report_ready %}
+          <a class="button button-primary" href="{{ url_for('download_summary') }}">↓ Download .txt</a>
+          {% endif %}
+        </div>
+      </section>
+      {% endif %}
+
+      <footer class="page-footer">ShopSmart · Local retail inventory and sales</footer>
+    </main>
+  </div>
+</body>
+</html>
